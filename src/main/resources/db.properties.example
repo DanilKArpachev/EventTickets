@@ -1,0 +1,4 @@
+# Скопируйте этот файл рядом под именем db.properties и впишите свой пароль
+db.url=jdbc:postgresql://localhost:5432/event_tickets
+db.user=postgres
+db.password=ВАШ_ПАРОЛЬ

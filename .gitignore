@@ -1,0 +1,5 @@
+target/
+.idea/
+*.iml
+# Пароль от базы НЕ загружаем в GitHub
+src/main/resources/db.properties
