@@ -6,6 +6,7 @@ import org.example.service.BookingService;
 import org.example.service.EventService;
 import org.example.thread.HoldExpiryTask;
 import org.example.ui.MainFrame;
+import org.example.ui.Theme;
 
 import javax.swing.*;
 
@@ -13,6 +14,7 @@ import javax.swing.*;
 public class Main {
 
     public static void main(String[] args) {
+        Theme.install();                      // ставим FlatLaf до любых окон, включая сообщения об ошибках
         try {
             DBConnection.getInstance();      // сразу проверяем, что есть db.properties
         } catch (IllegalStateException e) {

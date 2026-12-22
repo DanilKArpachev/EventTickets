@@ -32,6 +32,10 @@ public class AdminPage extends Page {
         public boolean isCellEditable(int row, int column) { return false; }   // менять только через диалог
     };
     private final JTable table = new JTable(model);
+    private final CardLayout cards = new CardLayout();
+    private final JPanel tableSlot = new JPanel(cards);
+    private final JPanel emptyBox = Theme.emptyBox(
+            "Ивентов пока нет. Добавьте первый через кнопку «Добавить».");
 
     public AdminPage(EventService eventService) {
         this.eventService = eventService;
@@ -40,21 +44,16 @@ public class AdminPage extends Page {
 
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(Theme.label("Управление ивентами", 18, true, Theme.INK), BorderLayout.WEST);
+        top.add(Theme.heading("Управление ивентами"), BorderLayout.WEST);
         top.add(status, BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
 
-        table.setFont(Theme.font(14, false));
-        table.setRowHeight(34);
-        table.getTableHeader().setFont(Theme.font(13, true));
-        table.setGridColor(Theme.BORDER);
-        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.setFillsViewportHeight(true);
         int[] widths = {60, 110, 260, 240, 160, 140};
         for (int i = 0; i < widths.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
-        add(scroll, BorderLayout.CENTER);
+        tableSlot.add(Theme.scrollTable(table), "table");
+        tableSlot.add(emptyBox, "empty");
+        cards.show(tableSlot, "table");
+        add(tableSlot, BorderLayout.CENTER);
 
         JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         bottom.setOpaque(false);
@@ -99,6 +98,7 @@ public class AdminPage extends Page {
                     e.getDate().format(Theme.DATE), Theme.money(e.getBasePrice())});
         }
         status.setText("Ивентов: " + rows.size());
+        cards.show(tableSlot, rows.isEmpty() ? "empty" : "table");
     }
 
     private void deleteSelected() {

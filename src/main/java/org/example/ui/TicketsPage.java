@@ -12,9 +12,12 @@ import java.util.List;
 /** «Мои билеты»: поиск по email и возврат. */
 public class TicketsPage extends Page {
 
+    private static final String START_HINT = "Введите email, на который покупали билеты, и нажмите «Найти билеты».";
+    private static final String NO_HITS = "На этот email билетов не нашлось. Проверьте адрес и попробуйте ещё раз.";
+
     private final BookingService bookingService;
     private final JTextField emailField = Theme.field(22);
-    private final JLabel status = Theme.label("Введите email, на который покупали билеты", 14, false, Theme.MUTED);
+    private final JLabel status = Theme.label(" ", 14, false, Theme.MUTED);
     private List<PurchasedTicket> tickets = List.of();
 
     private final DefaultTableModel model = new DefaultTableModel(
@@ -23,32 +26,44 @@ public class TicketsPage extends Page {
         public boolean isCellEditable(int row, int column) { return false; }   // менять можно только через возврат
     };
     private final JTable table = new JTable(model);
+    private final CardLayout cards = new CardLayout();
+    private final JPanel tableSlot = new JPanel(cards);
+    private final JPanel emptyBox = Theme.emptyBox(START_HINT);
 
     public TicketsPage(BookingService bookingService) {
         this.bookingService = bookingService;
 
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        top.setOpaque(false);
+        JPanel titleRow = new JPanel(new BorderLayout());
+        titleRow.setOpaque(false);
+        titleRow.add(Theme.heading("Мои билеты"), BorderLayout.WEST);
+        titleRow.add(status, BorderLayout.EAST);
+
+        JPanel searchRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        searchRow.setOpaque(false);
         JButton find = Theme.primary("Найти билеты");
         find.addActionListener(e -> load());
         emailField.addActionListener(e -> load());
-        top.add(Theme.label("Email", 14, false, Theme.MUTED));
-        top.add(emailField);
-        top.add(find);
-        top.add(status);
+        searchRow.add(Theme.label("Email", 14, false, Theme.MUTED));
+        searchRow.add(emailField);
+        searchRow.add(find);
+
+        JPanel top = new JPanel();
+        top.setOpaque(false);
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        titleRow.setAlignmentX(LEFT_ALIGNMENT);
+        searchRow.setAlignmentX(LEFT_ALIGNMENT);
+        top.add(titleRow);
+        top.add(Box.createVerticalStrut(12));
+        top.add(searchRow);
         add(top, BorderLayout.NORTH);
 
-        table.setFont(Theme.font(14, false));
-        table.setRowHeight(34);
-        table.getTableHeader().setFont(Theme.font(13, true));
-        table.setGridColor(Theme.BORDER);
-        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.setFillsViewportHeight(true);
         int[] widths = {130, 190, 200, 140, 130, 90, 100};
         for (int i = 0; i < widths.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
-        add(scroll, BorderLayout.CENTER);
+        table.getColumnModel().getColumn(6).setCellRenderer(Theme.ticketStatusRenderer());
+        tableSlot.add(Theme.scrollTable(table), "table");
+        tableSlot.add(emptyBox, "empty");
+        cards.show(tableSlot, "empty");
+        add(tableSlot, BorderLayout.CENTER);
 
         JPanel bottom = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         bottom.setOpaque(false);
@@ -73,8 +88,20 @@ public class TicketsPage extends Page {
                         "ряд " + t.row() + ", место " + t.seat(), Theme.money(t.price()),
                         t.active() ? "Действует" : "Возвращён"});
             }
-            status.setText(found.isEmpty() ? "На этот email билетов нет" : "Найдено билетов: " + found.size());
+            if (found.isEmpty()) {
+                status.setText("Ничего не нашлось");
+                setEmpty(NO_HITS);
+            } else {
+                status.setText("Найдено билетов: " + found.size());
+                cards.show(tableSlot, "table");
+            }
         }, e -> Theme.showError(this, e));
+    }
+
+    private void setEmpty(String text) {
+        tableSlot.remove(emptyBox);
+        tableSlot.add(Theme.emptyBox(text), "empty");    // emptyBox — лейбл с центровкой, пересобираем под новый текст
+        cards.show(tableSlot, "empty");
     }
 
     private void refund() {

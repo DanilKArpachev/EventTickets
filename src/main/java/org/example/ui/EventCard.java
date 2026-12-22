@@ -6,14 +6,20 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 
-/** Карточка ивента в афише. */
+/** Карточка ивента в афише. Подсвечивается при наведении. */
 public class EventCard extends JPanel {
+
+    private static final LineBorder IDLE = new LineBorder(Theme.BORDER);
+    private static final LineBorder HOVER = new LineBorder(Theme.INK);
 
     public EventCard(Event event, Runnable onBuy) {
         super(new BorderLayout());
         setBackground(Theme.SURFACE);
-        setBorder(new LineBorder(Theme.BORDER));
+        setBorder(IDLE);
+        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         JPanel info = new JPanel();
         info.setOpaque(false);
@@ -36,6 +42,28 @@ public class EventCard extends JPanel {
         add(new EventBanner(event), BorderLayout.NORTH);
         add(info, BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
+
+        addHover(this);   // слушаем hover и у вложенных элементов — иначе рамка «мигает» над детьми
+    }
+
+    private void addHover(Component c) {
+        MouseAdapter hover = new MouseAdapter() {
+            @Override public void mouseEntered(MouseEvent e) { setBorder(HOVER); }
+            @Override public void mouseExited(MouseEvent e) {
+                try {
+                    // Проверяем, что мышь действительно ушла с карточки, а не на дочерний компонент
+                    Point screen = e.getLocationOnScreen();
+                    Rectangle bounds = new Rectangle(getLocationOnScreen(), getSize());
+                    if (!bounds.contains(screen)) setBorder(IDLE);
+                } catch (IllegalComponentStateException ignored) {
+                    setBorder(IDLE);
+                }
+            }
+        };
+        c.addMouseListener(hover);
+        if (c instanceof Container cn) {
+            for (Component child : cn.getComponents()) addHover(child);
+        }
     }
 
     /** Текст с переносом строк. */

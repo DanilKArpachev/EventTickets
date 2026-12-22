@@ -8,12 +8,13 @@ import org.example.service.EventSort;
 import org.example.thread.Background;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.*;
 import java.util.List;
 
-/** Афиша: фильтры и карточки ивентов. */
+/** Афиша: широкий баннер ближайшего ивента, фильтры и карточки. */
 public class EventsPage extends Page {
 
     private static final String ANY_TYPE = "Все категории";
@@ -27,6 +28,7 @@ public class EventsPage extends Page {
     private final JComboBox<Object> typeBox = Theme.combo();
     private final JComboBox<String> cityBox = Theme.combo();
     private final JComboBox<EventSort> sortBox = Theme.combo();
+    private final JPanel bannerSlot = new JPanel(new BorderLayout());
     private final JPanel grid = new JPanel(new GridLayout(0, COLUMNS, 18, 18));
     private final JLabel status = Theme.label(" ", 14, false, Theme.MUTED);
     private boolean updatingFilters;
@@ -56,10 +58,19 @@ public class EventsPage extends Page {
         top.add(status, BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
 
+        bannerSlot.setOpaque(false);
+        bannerSlot.setBorder(new EmptyBorder(0, 0, 18, 0));
+
         grid.setOpaque(false);
-        JPanel holder = new JPanel(new BorderLayout());   // не даёт карточкам растягиваться по высоте
+        JPanel gridWrap = new JPanel(new BorderLayout());   // не даёт карточкам растягиваться по высоте
+        gridWrap.setBackground(Theme.BACKGROUND);
+        gridWrap.add(grid, BorderLayout.NORTH);
+
+        JPanel holder = new JPanel(new BorderLayout());
         holder.setBackground(Theme.BACKGROUND);
-        holder.add(grid, BorderLayout.NORTH);
+        holder.add(bannerSlot, BorderLayout.NORTH);
+        holder.add(gridWrap, BorderLayout.CENTER);
+
         JScrollPane scroll = new JScrollPane(holder, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(null);
@@ -103,16 +114,40 @@ public class EventsPage extends Page {
         List<Event> found = eventService.search(searchField.getText(), type, city,
                 (EventSort) sortBox.getSelectedItem());
 
-        grid.removeAll();
-        for (Event event : found) {
-            grid.add(new EventCard(event, () -> openSeatMap(event)));
+        Event featured = null;
+        bannerSlot.removeAll();
+        if (!isFiltered()) {
+            List<Event> byDate = eventService.search("", null, null, EventSort.DATE);
+            if (!byDate.isEmpty()) {
+                featured = byDate.get(0);
+                final Event banner = featured;
+                bannerSlot.add(new FeaturedBanner(banner, () -> openSeatMap(banner)));
+            }
         }
-        for (int i = found.size(); i < COLUMNS; i++) {
+        bannerSlot.setVisible(featured != null);
+
+        grid.removeAll();
+        int shown = 0;
+        for (Event event : found) {
+            if (event.equals(featured)) continue;    // не повторяем ивент из баннера
+            grid.add(new EventCard(event, () -> openSeatMap(event)));
+            shown++;
+        }
+        for (int i = shown; i < COLUMNS; i++) {
             grid.add(Box.createGlue());   // чтобы одна карточка не растянулась на всю ширину
         }
         status.setText(found.isEmpty() ? "Ничего не нашлось, измените фильтры" : "Ивентов: " + found.size());
+        bannerSlot.revalidate();
+        bannerSlot.repaint();
         grid.revalidate();
         grid.repaint();
+    }
+
+    /** Поиск, категория или город заданы — значит пользователь фильтрует, баннер прячем. */
+    private boolean isFiltered() {
+        return !searchField.getText().isBlank()
+                || typeBox.getSelectedIndex() > 0
+                || cityBox.getSelectedIndex() > 0;
     }
 
     private void openSeatMap(Event event) {

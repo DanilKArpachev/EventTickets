@@ -6,7 +6,6 @@ import org.example.model.Event;
 import org.example.model.Order;
 import org.example.model.Seat;
 import org.example.model.SeatStatus;
-import org.example.model.Ticket;
 import org.example.service.BookingService;
 import org.example.service.DataChangeListener;
 import org.example.thread.Background;
@@ -14,6 +13,8 @@ import org.example.thread.Background;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -77,14 +78,7 @@ public class SeatMapDialog extends JDialog {
     // ===================== Разметка =====================
 
     private JComponent createHeader() {
-        JPanel header = new JPanel();
-        header.setOpaque(false);
-        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
-        header.add(Theme.label(event.getTitle(), 24, true, Theme.INK));
-        header.add(Theme.label(event.getDate().format(Theme.DATE) + "   " + event.getVenue()
-                + ", " + event.getVenue().getAddress(), 14, false, Theme.MUTED));
-        header.add(Theme.label(event.getPriceRule(), 14, false, Theme.MUTED));
-        return header;
+        return new PhotoHeader();
     }
 
     private JComponent createHall() {
@@ -97,6 +91,7 @@ public class SeatMapDialog extends JDialog {
         JPanel legend = new JPanel(new FlowLayout(FlowLayout.CENTER, 18, 0));
         legend.setOpaque(false);
         legend.add(legendItem("Свободно", Theme.FREE));
+        if (hasPremiumRows()) legend.add(legendItem("С наценкой", Theme.PREMIUM));
         legend.add(legendItem("Ваш выбор", Theme.SELECTED));
         legend.add(legendItem("Занято", Theme.TAKEN));
 
@@ -110,6 +105,15 @@ public class SeatMapDialog extends JDialog {
         panel.add(scroll, BorderLayout.CENTER);
         panel.add(legend, BorderLayout.SOUTH);
         return panel;
+    }
+
+    /** Правда, если хотя бы в одном ряду этого ивента цена выше базовой. */
+    private boolean hasPremiumRows() {
+        BigDecimal base = event.getBasePrice();
+        for (int r = 1; r <= event.getVenue().getRows(); r++) {
+            if (event.calculatePrice(r).compareTo(base) > 0) return true;
+        }
+        return false;
     }
 
     private JComponent legendItem(String text, Color color) {
@@ -332,14 +336,7 @@ public class SeatMapDialog extends JDialog {
     }
 
     private void showSuccess(Order order) {
-        StringBuilder text = new StringBuilder("Билеты куплены. Коды для входа:\n\n");
-        for (Ticket ticket : order.getTickets()) {
-            text.append(ticket.getCode()).append("   ").append(ticket.getSeat()).append('\n');
-        }
-        text.append("\nИтого: ").append(Theme.money(order.getTotal()))
-                .append(" (").append(order.getDiscount().getName()).append(")")
-                .append("\nБилеты сохранены на странице «Мои билеты».");
-        JOptionPane.showMessageDialog(this, text.toString(), "Готово", JOptionPane.INFORMATION_MESSAGE);
+        new TicketDialog(getOwner(), event, order).setVisible(true);
     }
 
     /** Закрыли окно, не купив: таймеры остановить, места отпустить. */
@@ -369,11 +366,51 @@ public class SeatMapDialog extends JDialog {
             seat = fresh;
             boolean free = fresh.getStatus() == SeatStatus.FREE;
             setEnabled(free || mine);
-            setFill(mine ? Theme.SELECTED : Theme.FREE);
+            boolean premium = event.calculatePrice(fresh.getRow()).compareTo(event.getBasePrice()) > 0;
+            setFill(mine ? Theme.SELECTED : (premium ? Theme.PREMIUM : Theme.FREE));
             setToolTipText(free || mine
                     ? "Ряд " + fresh.getRow() + ", место " + fresh.getNumber() + ": "
                       + Theme.money(event.calculatePrice(fresh.getRow()))
+                      + (premium ? " (с наценкой)" : "")
                     : "Занято");
+        }
+    }
+
+    /** Шапка окна зала: цвет категории + фото через PhotoCache, снизу название, дата, адрес и правило цены. */
+    private class PhotoHeader extends JPanel {
+        private BufferedImage photo;
+
+        PhotoHeader() {
+            super(new BorderLayout());
+            setBackground(Theme.colorOf(event.getType()));
+            setBorder(new EmptyBorder(16, 24, 16, 24));
+            setPreferredSize(new Dimension(0, 150));
+
+            JPanel text = new JPanel();
+            text.setOpaque(false);
+            text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
+            JLabel title = Theme.label(event.getTitle(), 24, true, Color.WHITE);
+            JLabel line = Theme.label(event.getDate().format(Theme.DATE) + "   " + event.getVenue()
+                    + ", " + event.getVenue().getAddress(), 14, false, Color.WHITE);
+            JLabel rule = Theme.label(event.getPriceRule(), 14, false, Color.WHITE);
+            for (JLabel l : new JLabel[]{title, line, rule}) l.setAlignmentX(LEFT_ALIGNMENT);
+            text.add(title);
+            text.add(Box.createVerticalStrut(4));
+            text.add(line);
+            text.add(Box.createVerticalStrut(2));
+            text.add(rule);
+            add(text, BorderLayout.SOUTH);
+
+            PhotoCache.load(event, image -> {
+                this.photo = image;
+                repaint();
+            });
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            PhotoCache.paintBanner(g, this, photo);
         }
     }
 }
