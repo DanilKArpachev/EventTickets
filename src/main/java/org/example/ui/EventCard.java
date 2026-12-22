@@ -15,12 +15,6 @@ public class EventCard extends JPanel {
         setBackground(Theme.SURFACE);
         setBorder(new LineBorder(Theme.BORDER));
 
-        JPanel banner = new JPanel(new BorderLayout());
-        banner.setBackground(Theme.colorOf(event.getType()));
-        banner.setBorder(new EmptyBorder(14, 16, 14, 16));
-        banner.add(Theme.label(event.getType().toString(), 13, false, Color.WHITE), BorderLayout.NORTH);
-        banner.add(Theme.label(event.getTitle(), 20, true, Color.WHITE), BorderLayout.CENTER);
-
         JPanel info = new JPanel();
         info.setOpaque(false);
         info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
@@ -39,7 +33,7 @@ public class EventCard extends JPanel {
         buy.addActionListener(e -> onBuy.run());
         bottom.add(buy, BorderLayout.EAST);
 
-        add(banner, BorderLayout.NORTH);
+        add(new EventBanner(event), BorderLayout.NORTH);
         add(info, BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
     }
